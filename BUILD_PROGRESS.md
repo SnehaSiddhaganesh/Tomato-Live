@@ -442,6 +442,25 @@ collations.
 - `tests/integration/migrations.test.js`: 1 suite, 24 tests passed.
 - `npm test`: 29 suites, 369 tests passed.
 
+## Restaurant pagination compatibility
+Live investigation showed public restaurant list requests returning `DATABASE_ERROR` while
+restaurant detail and menu routes returned normal not-found responses, confirming that the
+schema/tables and visible-restaurant join were reachable. The public and owner list repositories
+used prepared placeholders in `LIMIT ? OFFSET ?`, which is incompatible with some TiDB prepared
+query execution paths. Zod already validates pagination values, so the repository now emits numeric
+LIMIT/OFFSET literals and keeps owner IDs as bound parameters. 500 responses still hide database
+details from clients; server logs now include a safe database code/sqlState.
+
+## Files (restaurant pagination)
+- Modified: src/modules/restaurants/restaurants.repository.js,
+  src/middleware/errorHandler.js
+- Created: tests/unit/restaurants.test.js
+
+## Tests (restaurant pagination)
+- Restaurant/order unit suites: 2 suites, 12 tests passed.
+- Profile integration suite: 1 suite, 30 tests passed.
+- `npm test`: 30 suites, 373 tests passed.
+
 ## Pending
 - Run the real HTTP simulator integration suite with MySQL and Redis test services available.
 - Run the evaluation actor integration suite when MySQL and Redis test services are available.

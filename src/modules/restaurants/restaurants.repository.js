@@ -11,19 +11,26 @@ const findById = (id) => first(`SELECT ${COLUMNS} FROM restaurants r WHERE r.id 
 const findVisibleById = (id) =>
   first(`SELECT ${COLUMNS} FROM restaurants r ${VISIBLE} WHERE r.id = ?`, [id]);
 
-// LIMIT and OFFSET are bound as strings, which every MySQL 8 version accepts.
-const page = ({ page: number, limit }) => [String(limit), String((number - 1) * limit)];
+// Pagination values have already passed Zod integer validation. MySQL/TiDB prepared
+// placeholders for LIMIT/OFFSET are not consistent across deployed database versions.
+const page = ({ page: number, limit }) => ({
+  limit,
+  offset: (number - 1) * limit,
+});
 
-const listVisible = (paging) =>
-  database.query(
-    `SELECT ${COLUMNS} FROM restaurants r ${VISIBLE} ORDER BY r.id LIMIT ? OFFSET ?`,
-    page(paging)
+const listVisible = (paging) => {
+  const { limit, offset } = page(paging);
+  return database.query(
+    `SELECT ${COLUMNS} FROM restaurants r ${VISIBLE} ORDER BY r.id LIMIT ${limit} OFFSET ${offset}`
   );
-const listByOwner = (ownerId, paging) =>
-  database.query(
-    `SELECT ${COLUMNS} FROM restaurants r WHERE r.owner_user_id = ? ORDER BY r.id LIMIT ? OFFSET ?`,
-    [ownerId, ...page(paging)]
+};
+const listByOwner = (ownerId, paging) => {
+  const { limit, offset } = page(paging);
+  return database.query(
+    `SELECT ${COLUMNS} FROM restaurants r WHERE r.owner_user_id = ? ORDER BY r.id LIMIT ${limit} OFFSET ${offset}`,
+    [ownerId]
   );
+};
 
 const insert = async (ownerId, { name, phone = null, address, latitude, longitude }) => {
   const { insertId } = await database.query(

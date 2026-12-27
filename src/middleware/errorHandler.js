@@ -9,7 +9,10 @@ module.exports = (err, req, res, next) => {
   if (error.status >= 500) {
     logger.error(
       `${req.method} ${req.path} failed with ${error.status}:`,
-      logger.describeError(error.cause || error)
+      logger.describeError(error.cause || error),
+      error.cause?.code
+        ? { databaseCode: error.cause.code, sqlState: error.cause.sqlState || null }
+        : null
     );
   }
 
