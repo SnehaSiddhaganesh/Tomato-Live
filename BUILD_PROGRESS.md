@@ -416,6 +416,13 @@ known limitations. No credentials or live deployment information were added to G
   verification could not be executed.
 - Integration suite remains blocked by MySQL `ER_ACCESS_DENIED_ERROR`.
 
+## Redis deployment compatibility
+Updated Redis TLS/health handling for managed Upstash connections. `rediss://` now preserves
+TLS, remote-hostname SNI, URL username/password, port and database fields. Health checks allow
+the configured Redis socket/TLS handshake a longer startup budget and transient connection
+retries no longer masquerade as an immediate health timeout. Fatal authentication, certificate
+and known network errors remain visible without logging credentials.
+
 ## TiDB collation compatibility
 Removed the unsupported `utf8mb4_0900_as_ci` email collation and replaced it with
 `utf8mb4_bin`. Authentication normalizes email addresses through the existing Zod schema,

@@ -1,4 +1,5 @@
 const fs = require('fs');
+const net = require('net');
 
 // Options common to every connection.
 const baseOptions = (config) => ({
@@ -8,7 +9,10 @@ const baseOptions = (config) => ({
   ...(config.username && { username: config.username }),
   ...(config.password && { password: config.password }),
   ...(config.tls && {
-    tls: config.tlsCaPath ? { ca: fs.readFileSync(config.tlsCaPath, 'utf8') } : {},
+    tls: {
+      ...(config.tlsCaPath ? { ca: fs.readFileSync(config.tlsCaPath, 'utf8') } : {}),
+      ...(!net.isIP(config.host) ? { servername: config.host } : {}),
+    },
   }),
   connectTimeout: config.connectTimeoutMs,
   retryStrategy: (attempt) => Math.min(attempt * 200, 5000),

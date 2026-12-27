@@ -30,6 +30,11 @@ describe('redis configuration', () => {
     expect(connectionOptions(config, 'worker').commandTimeout).toBeUndefined();
     expect(connectionOptions(config, 'shared').tls).toBeUndefined();
     expect(connectionOptions({ ...config, tls: true }, 'shared').tls).toEqual({});
+    expect(connectionOptions({
+      ...config,
+      host: 'upstash.example.com',
+      tls: true,
+    }, 'shared').tls).toEqual({ servername: 'upstash.example.com' });
   });
 
   it('namespaces keys and validates BullMQ roles', () => {

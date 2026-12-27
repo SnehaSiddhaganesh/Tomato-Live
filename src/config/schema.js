@@ -136,7 +136,7 @@ const schema = z.object({
   MYSQL_SERVER_PUBLIC_KEY: z.string().default(''),
   MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: flag(),
   REDIS_TLS_CA: z.string().default(''),
-  REDIS_CONNECT_TIMEOUT_MS: integer(5000),
+  REDIS_CONNECT_TIMEOUT_MS: integer(10000),
   REDIS_COMMAND_TIMEOUT_MS: integer(5000),
   REDIS_KEY_PREFIX: z.string().default('tomato'),
   DISPATCH_QUEUE_ATTEMPTS: integer(5, 20),

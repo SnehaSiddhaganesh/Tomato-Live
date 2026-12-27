@@ -11,14 +11,25 @@ const waitUntilReady = (client, timeoutMs) =>
     let timer;
     const finish = (err) => {
       clearTimeout(timer);
-      client.off('ready', onReady).off('error', finish).off('end', onEnd);
+      client.off('ready', onReady).off('error', onError).off('end', onEnd);
       if (err) reject(err);
       else resolve();
     };
     const onReady = () => finish();
     const onEnd = () => finish(fail('REDIS_CLOSED', 'Redis connection closed'));
+    const onError = (err) => {
+      const text = `${err.code || ''} ${err.message || ''}`.toUpperCase();
+      if (
+        ['WRONGPASS', 'NOAUTH'].some((code) => text.includes(code)) ||
+        ['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH', 'CERT_', 'DEPTH_ZERO_SELF_SIGNED_CERT'].some((code) =>
+          text.includes(code)
+        )
+      ) {
+        finish(err);
+      }
+    };
     timer = setTimeout(() => finish(fail('HEALTH_TIMEOUT', 'Redis not ready in time')), timeoutMs);
-    client.on('ready', onReady).on('error', finish).on('end', onEnd);
+    client.on('ready', onReady).on('error', onError).on('end', onEnd);
     return undefined;
   });
 
@@ -85,7 +96,9 @@ const createRedisManager = (config, { logger = console } = {}) => {
   const queuePrefix = `${config.keyPrefix}:bull`;
 
   // Never throws.
-  const checkHealth = async ({ timeoutMs = config.connectTimeoutMs } = {}) => {
+  const checkHealth = async ({
+    timeoutMs = Math.max(config.connectTimeoutMs * 2, 10000),
+  } = {}) => {
     const startedAt = Date.now();
     try {
       const client = getClient();

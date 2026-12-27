@@ -50,6 +50,21 @@ describe('valid environment', () => {
     expect(env.corsOrigins).toEqual(['http://localhost:5173', 'https://app.example']);
     expect(env.evalEnabled).toBe(true);
   });
+
+  it('preserves Upstash-style rediss credentials and database settings', () => {
+    const env = parseEnv({
+      ...valid,
+      REDIS_URL: 'rediss://default:p%23ss@cache-upstash.example:6380/4',
+    });
+    expect(env.redis).toMatchObject({
+      host: 'cache-upstash.example',
+      port: 6380,
+      username: 'default',
+      password: 'p#ss',
+      db: 4,
+      tls: true,
+    });
+  });
 });
 
 describe('missing values', () => {

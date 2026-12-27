@@ -536,7 +536,9 @@ Set `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`,
 - `npm start` applies migrations automatically.
 
 ### Managed Redis
-Set `REDIS_URL` using `rediss://` for TLS. BullMQ requires Redis persistence and
+Set `REDIS_URL` using `rediss://` for TLS. The parser preserves username, password,
+port and database values and ioredis enables TLS plus SNI for remote hostnames.
+BullMQ requires Redis persistence and
 `noeviction`; do not use a read-only replica or volatile eviction policy for the queue.
 Set `REDIS_KEY_PREFIX` to a unique deployment prefix.
 
