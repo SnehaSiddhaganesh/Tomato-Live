@@ -137,6 +137,10 @@ const schema = z.object({
   MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: flag(),
   REDIS_TLS_CA: z.string().default(''),
   REDIS_CONNECT_TIMEOUT_MS: integer(10000),
+  REDIS_HEALTH_TIMEOUT_MS: integer(30000).refine(
+    (n) => n >= 10000 && n <= 600000,
+    'must be from 10000 to 600000 milliseconds'
+  ),
   REDIS_COMMAND_TIMEOUT_MS: integer(5000),
   REDIS_KEY_PREFIX: z.string().default('tomato'),
   DISPATCH_QUEUE_ATTEMPTS: integer(5, 20),
@@ -229,6 +233,7 @@ const parseEnv = (source) => {
       ...env.REDIS_URL,
       tlsCaPath: env.REDIS_TLS_CA,
       connectTimeoutMs: env.REDIS_CONNECT_TIMEOUT_MS,
+      healthTimeoutMs: env.REDIS_HEALTH_TIMEOUT_MS,
       commandTimeoutMs: env.REDIS_COMMAND_TIMEOUT_MS,
       keyPrefix: env.REDIS_KEY_PREFIX,
     },

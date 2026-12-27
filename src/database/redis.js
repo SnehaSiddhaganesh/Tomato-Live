@@ -21,7 +21,9 @@ const waitUntilReady = (client, timeoutMs) =>
       const text = `${err.code || ''} ${err.message || ''}`.toUpperCase();
       if (
         ['WRONGPASS', 'NOAUTH'].some((code) => text.includes(code)) ||
-        ['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH', 'CERT_', 'DEPTH_ZERO_SELF_SIGNED_CERT'].some((code) =>
+        ['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH', 'CERT_', 'DEPTH_ZERO_SELF_SIGNED_CERT',
+          'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_IN_CHAIN', 'CERT_HAS_EXPIRED',
+          'ERR_TLS_CERT_ALTNAME_INVALID'].some((code) =>
           text.includes(code)
         )
       ) {
@@ -97,7 +99,7 @@ const createRedisManager = (config, { logger = console } = {}) => {
 
   // Never throws.
   const checkHealth = async ({
-    timeoutMs = Math.max(config.connectTimeoutMs * 2, 10000),
+    timeoutMs = config.healthTimeoutMs || Math.max(config.connectTimeoutMs * 2, 10000),
   } = {}) => {
     const startedAt = Date.now();
     try {

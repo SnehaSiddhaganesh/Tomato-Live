@@ -34,7 +34,15 @@ describe('valid environment', () => {
       corsOrigins: [],
       evalEnabled: false,
       mysql: { port: 3306, password: 'db-pass', database: 'tomato_live' },
-      redis: { host: 'cache', port: 6380, password: 'r@dis', db: 2, tls: false },
+      redis: expect.objectContaining({
+        host: 'cache',
+        port: 6380,
+        password: 'r@dis',
+        db: 2,
+        tls: false,
+        healthTimeoutMs: 30000,
+        connectTimeoutMs: 10000,
+      }),
     });
   });
 
@@ -97,6 +105,7 @@ describe('invalid values', () => {
     ['REDIS_URL', 'cache:6379'],
     ['REDIS_URL', 'redis://cache/abc'],
     ['REDIS_URL', 'redis://:<redis-password>@cache'],
+    ['REDIS_HEALTH_TIMEOUT_MS', '5000'],
     ['JWT_SECRET', 'too-short'],
     ['WEBHOOK_SECRET', 'short'],
     ['WEBHOOK_SECRET', 'j'.repeat(32)],

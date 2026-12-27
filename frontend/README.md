@@ -11,8 +11,10 @@ npm install
 npm run dev
 ```
 
-The backend API base defaults to `http://localhost:3000/api`. Socket.IO defaults to
-`http://localhost:3000`.
+Local development defaults to `http://localhost:3000/api` and
+`http://localhost:3000`. Production builds use
+`https://tomato-live-backend-nsou.onrender.com/api` and
+`https://tomato-live-backend-nsou.onrender.com`.
 
 ## Environment
 

@@ -6,6 +6,7 @@ const baseOptions = (config) => ({
   host: config.host,
   port: config.port,
   db: config.db,
+  family: 0,
   ...(config.username && { username: config.username }),
   ...(config.password && { password: config.password }),
   ...(config.tls && {

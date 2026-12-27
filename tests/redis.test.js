@@ -25,6 +25,7 @@ describe('redis configuration', () => {
       autoResendUnfulfilledCommands: false,
       maxRetriesPerRequest: 1,
       commandTimeout: 1000,
+      family: 0,
     });
     expect(connectionOptions(config, 'worker').maxRetriesPerRequest).toBeNull();
     expect(connectionOptions(config, 'worker').commandTimeout).toBeUndefined();
