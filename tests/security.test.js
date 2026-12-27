@@ -8,6 +8,7 @@ const createApp = require('../src/config/express');
 const validate = require('../src/middleware/validate');
 const logger = require('../src/utils/logger');
 const { createRedisManager } = require('../src/database/redis');
+const { stopChild } = require('./helpers/process');
 
 const config = {
   nodeEnv: 'test',
@@ -139,6 +140,7 @@ describe('request size limits', () => {
     const child = spawn(process.execPath, ['server.js'], {
       cwd: path.join(__dirname, '..'),
       env: { ...process.env, PORT: String(port), REQUEST_TIMEOUT_MS: '500' },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     await new Promise((resolve) => {
       child.stdout.on('data', (data) => String(data).includes('listening') && resolve());
@@ -155,10 +157,7 @@ describe('request size limits', () => {
     expect(await send(`GET / HTTP/1.1\r\nHost: x\r\nX-Big: ${'a'.repeat(20000)}\r\n\r\n`)).toContain('431');
     expect(await send('GET /api/health HTTP/1.1\r\nHost: x\r\n')).toContain('408');
 
-    await new Promise((resolve) => {
-      child.on('exit', resolve);
-      child.kill('SIGTERM');
-    });
+    await stopChild(child, 'SIGTERM');
   }, 15000);
 });
 

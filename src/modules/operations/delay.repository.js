@@ -1,6 +1,7 @@
 const database = require('../../database/pool');
 const redis = require('../../database/redis');
 const { NotFoundError } = require('../../utils/errors');
+const logger = require('../../utils/logger');
 
 const getOrderEvidence = async (orderId) => {
   const [order] = await database.query(
@@ -20,18 +21,38 @@ const getOrderEvidence = async (orderId) => {
   );
 
   let riderLocation = null;
+  let profile = null;
   if (order.rider_id) {
-    const client = redis.getClient();
-    const seen = await client.get(redis.key('riders', 'seen', String(order.rider_id)));
-    const position = seen
-      ? await client.geopos(redis.key('riders', 'geo'), String(order.rider_id))
-      : null;
-    if (seen && position?.[0]) {
-      const [longitude, latitude] = position[0].map(Number);
+    [profile] = await database.query(
+      `SELECT last_location_timestamp
+       FROM rider_profiles WHERE user_id = ?`,
+      [order.rider_id]
+    );
+    try {
+      const client = redis.getClient();
+      const seen = await client.get(redis.key('riders', 'seen', String(order.rider_id)));
+      const position = seen
+        ? await client.geopos(redis.key('riders', 'geo'), String(order.rider_id))
+        : null;
+      if (seen && position?.[0]) {
+        const [longitude, latitude] = position[0].map(Number);
+        riderLocation = {
+          latitude,
+          longitude,
+          lastSeenAt: seen,
+        };
+      }
+    } catch (err) {
+      logger.warn('Rider location unavailable for delay classification', {
+        riderId: order.rider_id,
+        error: err.message,
+      });
+    }
+    if (!riderLocation && profile?.last_location_timestamp) {
       riderLocation = {
-        latitude,
-        longitude,
-        lastSeenAt: seen,
+        latitude: null,
+        longitude: null,
+        lastSeenAt: profile.last_location_timestamp,
       };
     }
   }

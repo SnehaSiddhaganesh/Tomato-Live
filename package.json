@@ -25,7 +25,8 @@
     "db:migrate:status": "node src/database/migrate.js status",
     "db:migrate:unlock": "node src/database/migrate.js unlock",
     "admin:create": "node src/modules/users/createAdmin.js",
-    "user:status": "node src/modules/users/setStatus.js"
+    "user:status": "node src/modules/users/setStatus.js",
+    "simulate": "node scripts/simulate.js"
   },
   "keywords": [],
   "author": "",
@@ -49,6 +50,7 @@
     "morgan": "^1.12.1",
     "mysql2": "^3.27.0",
     "socket.io": "^4.8.4",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

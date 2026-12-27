@@ -35,11 +35,17 @@
 - 32: Socket.IO realtime gateway
 - 33: Practical delivery ETA
 - 34: Grounded support assistant
+- 35: AI-assisted operational delay classification
+- 36: Evaluation actor generation endpoint
+- 37: Real API load simulator
+- 38: OpenAPI 3 and Swagger UI documentation
+- 39: Complete engineering audit
 
 ## Status
 Express app, MySQL, Redis, local Compose services, validated configuration, error handling, security hardening and request validation are in place.
 The users table exists. Registration and login work. Authentication and authorization middleware exist. Restaurant, menu and customer profile APIs work. POST /api/orders creates atomic pending-payment orders with idempotency protection. Order reads and status transitions use role checks, payment gates and status history. No offer tables, payment endpoints, evaluation, dispatch or queues are implemented. Socket.IO not attached.
-WEBHOOK_SECRET, EVAL_ENABLED and OPENAI_API_KEY are validated but not used yet.
+This status summary is historical. Later prompts added real payments and webhooks, rider profiles and GPS, dispatch offers, Socket.IO realtime delivery updates, ETA, support, and operational delay classification.
+WEBHOOK_SECRET and support/AI configuration are used by their implemented modules.
 
 ## Files (prompt 17)
 - Created: src/database/migrations/20261225000007_create_customer_profiles.js,
@@ -294,7 +300,126 @@ selected or latest owned order, requires backend tool calls for order/payment/ri
 facts, sends only authorized facts to an environment-configured mock or OpenAI-compatible
 provider, and uses a data-grounded fallback when provider data is unavailable.
 
+## Prompt 35 status
+Implemented `GET /api/operations/orders/:orderId/delay-classification` for active ADMIN accounts.
+Classification uses real order timestamps/status history, rider assignment, Redis location data
+and the rider-profile database location timestamp fallback. It returns only observed evidence,
+an explanation, category and confidence/unknown status. The implementation also distinguishes
+payment, preparation, ready-for-rider, travel, customer-coordinate and terminal/no-active-delay
+cases without using invented operational evidence.
+
+## Files (prompt 35)
+- Created: tests/integration/operations.test.js
+- Modified: src/modules/operations/delay.service.js,
+  src/modules/operations/delay.repository.js,
+  src/modules/operations/operations.routes.js (verified/admin route),
+  tests/unit/delay-classification.test.js, README.md, BUILD_PROGRESS.md
+
+## Tests (prompt 35)
+- `npx jest --selectProjects unit --runInBand --runTestsByPath tests/unit/delay-classification.test.js`: passed,
+  1 suite and 13 tests.
+- `npm test`: 22 of 26 unit suites passed and 343 of 353 tests passed; the 10 failures are existing
+  Windows/environment issues in Compose `/dev/null` handling, server process startup/SIGINT,
+  unavailable MySQL timeout behavior and slow security socket timeout.
+- `npm run test:integration -- --runTestsByPath tests/integration/operations.test.js`: blocked in
+  global setup by `ER_ACCESS_DENIED_ERROR` for the configured MySQL test credentials.
+
+## Prompt 36 status
+Implemented `POST /api/eval/actors` behind `EVAL_ENABLED=true`. When enabled, it atomically creates
+real ACTIVE customer, restaurant and rider accounts, rider profiles and restaurants. It assigns
+rider capacity, stores initial rider positions in MySQL/Redis near the requested coordinates,
+and returns numeric IDs plus valid JWTs. When disabled, it returns the consistent
+`404 NOT_FOUND` evaluation-disabled response. Input validation limits rider count to 100,
+restaurant count to 20, customer count to 100, rider capacity to 100, and validates coordinates.
+
+## Files (prompt 36)
+- Created: src/modules/eval/eval.routes.js, src/modules/eval/eval.service.js,
+  tests/integration/eval.test.js
+- Modified: src/config/express.js, src/routes/index.js, README.md, BUILD_PROGRESS.md
+
+## Tests (prompt 36)
+- Syntax checks passed for eval routes, service and integration test.
+- Related unit suites passed: 2 suites, 29 tests.
+- `npm run test:integration -- --runTestsByPath tests/integration/eval.test.js`: blocked in
+  global setup by `ER_ACCESS_DENIED_ERROR` for the configured MySQL test credentials.
+
+## Prompt 37 status
+Implemented `scripts/simulate.js` as a real API load simulator. It generates evaluation actors,
+creates menu items, sends real rider GPS updates every five seconds, creates 200-300 orders by
+default, signs and submits real payment webhooks, transitions orders to READY, polls real rider
+offer endpoints, accepts offers, and progresses accepted orders to PICKED_UP and DELIVERED.
+Configurable CLI/environment options control actor counts, order count, concurrency and duration.
+The collected report contains dispatch latency/p95, successful and failed assignments, double
+assignments, capacity violations, expired offers, API errors and order progress counts.
+
+## Files (prompt 37)
+- Created: scripts/simulate.js, tests/unit/simulate.test.js,
+  tests/integration/simulate.test.js
+- Modified: package.json, README.md, BUILD_PROGRESS.md
+
+## Tests (prompt 37)
+- Syntax checks passed for the simulator and both test files.
+- `npx jest --selectProjects unit --runInBand --runTestsByPath tests/unit/simulate.test.js`: passed,
+  1 suite and 6 tests.
+- `npm run test:integration -- --runTestsByPath tests/integration/simulate.test.js`: blocked in
+  global setup by `ER_ACCESS_DENIED_ERROR` for the configured MySQL test credentials.
+
+## Prompt 38 status
+Implemented OpenAPI 3.0.3 documentation and interactive Swagger UI. `GET /docs` serves the UI and
+`GET /docs/openapi.json` serves the machine-readable specification. The document covers JWT
+authentication, orders and status changes, tracking, rider GPS and offers, offer acceptance,
+payments and signed webhooks, AI support and evaluation actors. It includes the standard error
+shape, Idempotency-Key, webhook signature requirements and a Socket.IO `x-socketio` extension
+documenting subscriptions and emitted events.
+
+## Files (prompt 38)
+- Created: src/docs/openapi.js, src/docs/docs.routes.js, tests/unit/openapi.test.js
+- Modified: src/config/express.js, package.json, package-lock.json, README.md, BUILD_PROGRESS.md
+
+## Tests (prompt 38)
+- Syntax checks passed for the OpenAPI module, route module and unit test.
+- `npx jest --selectProjects unit --runInBand --runTestsByPath tests/unit/openapi.test.js`: passed,
+  1 suite and 4 tests.
+
+## Prompt 39 status
+Completed a repository-wide engineering audit and created docs/engineering-audit.md.
+The audit verified mandatory module areas from the available implementation and fixed a critical
+rider capacity leak by releasing workload on DELIVERED and CANCELLED transitions.
+
+Measured results:
+- Targeted mandatory unit audit: 12 suites, 131 tests passed.
+- Complete unit run: 24 suites/354 tests passed; 4 suites/10 tests failed due to existing
+  Windows/Docker/timeout environment issues.
+- Complete integration run: blocked before execution by MySQL `ER_ACCESS_DENIED_ERROR`.
+- Docker daemon: unavailable because Docker Desktop Linux engine was not running.
+- 100-rider/300-order two-minute live simulation: not executed and therefore not claimed achieved.
+
+## Prompt 40 status
+Prepared the repository for deployment submission and added container/production startup
+configuration. `server.js` now applies migrations before listening in real environments,
+starts the embedded BullMQ dispatch worker, attaches Socket.IO realtime, and closes worker,
+Socket.IO, Redis and MySQL resources on shutdown. Added `/api/health/ready`, Dockerfile,
+Docker Compose backend service, `ARCHITECTURE.md`, README deployment instructions and
+known limitations. No credentials or live deployment information were added to Git.
+
+## Files (prompt 40)
+- Created: Dockerfile, .dockerignore, ARCHITECTURE.md
+- Modified: server.js, docker-compose.yml, src/routes/health.routes.js, package.json,
+  README.md, BUILD_PROGRESS.md
+
+## Tests (prompt 40)
+- Syntax checks passed for server, health route and modified order module.
+- Docker Compose configuration passed with sample non-secret environment values.
+- Deployment/health unit run: 52 tests passed; 2 Windows process-signal assertions failed
+  because the child process signal result was `null` rather than exit code `0`.
+- Docker daemon unavailable; image/build/deployed-health/Redis/webhook/worker/realtime
+  verification could not be executed.
+- Integration suite remains blocked by MySQL `ER_ACCESS_DENIED_ERROR`.
+
 ## Pending
+- Run the real HTTP simulator integration suite with MySQL and Redis test services available.
+- Run the evaluation actor integration suite when MySQL and Redis test services are available.
+- Run the new operations endpoint integration suite when MySQL and Redis test services are available.
 - Run support integration tests when MySQL and Redis test services are available.
 - Run database/Redis-backed ETA recalculation integration tests when MySQL and Redis test services are available.
 - Run Socket.IO JWT, subscription, broadcast and disconnect integration tests when MySQL and Redis test services are available.
@@ -319,7 +444,7 @@ provider, and uses a data-grounded fallback when provider data is unavailable.
 - Modified: src/routes/index.js, README.md, docs/order-schema.md, BUILD_PROGRESS.md
 
 ## Assumptions to confirm against the challenge brief
-- OPENAI_API_KEY is required only when EVAL_ENABLED=true
+- OPENAI_API_KEY is required only by the OpenAI support provider; EVAL_ENABLED does not require it
 - JWT_SECRET min 32 characters, WEBHOOK_SECRET min 16, and the two must differ
 - DATABASE_PORT, PORT, NODE_ENV, EVAL_ENABLED have defaults; CORS_ORIGIN may be empty
 
@@ -355,4 +480,4 @@ provider, and uses a data-grounded fallback when provider data is unavailable.
 - Git repository has no commits
 
 ## Next prompt number
-35
+None — stop and wait for final review

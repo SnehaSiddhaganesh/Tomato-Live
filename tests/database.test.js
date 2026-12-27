@@ -5,6 +5,7 @@ const path = require('path');
 const { createDatabase } = require('../src/database/pool');
 const initializeDatabase = require('../src/database/init');
 const { poolOptions } = require('../src/config/database');
+const { stopChild } = require('./helpers/process');
 
 const config = {
   host: '127.0.0.1',
@@ -86,6 +87,7 @@ describe('unavailable database', () => {
     const child = spawn(process.execPath, ['server.js'], {
       cwd: path.join(__dirname, '..'),
       env: { ...process.env, PORT: String(port), DATABASE_PORT: '1', DATABASE_HOST: '127.0.0.1' },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     await new Promise((resolve) => {
       child.stderr.on('data', (data) => String(data).includes('MySQL unavailable') && resolve());
@@ -94,10 +96,6 @@ describe('unavailable database', () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/health`);
     expect(res.status).toBe(200);
 
-    const code = await new Promise((resolve) => {
-      child.on('exit', resolve);
-      child.kill('SIGTERM');
-    });
-    expect(code).toBe(0);
+    expect((await stopChild(child, 'SIGTERM')).code).toBe(0);
   });
 });

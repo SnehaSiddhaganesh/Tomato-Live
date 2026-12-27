@@ -181,9 +181,6 @@ const parseEnv = (source) => {
     if (input[oldName] && !input[newName]) issues.push(`${oldName}: renamed to ${newName}`);
   }
   // Rules that involve two variables.
-  if (input.EVAL_ENABLED === 'true' && !input.OPENAI_API_KEY) {
-    issues.push('OPENAI_API_KEY: is required when EVAL_ENABLED is true');
-  }
   if (input.JWT_SECRET && input.JWT_SECRET === input.WEBHOOK_SECRET) {
     issues.push('WEBHOOK_SECRET: must differ from JWT_SECRET');
   }

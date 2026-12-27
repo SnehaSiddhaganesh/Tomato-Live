@@ -8,6 +8,7 @@ const paymentRoutes = require('../modules/payments/payments.routes');
 const riderRoutes = require('../modules/riders/riders.routes');
 const supportRoutes = require('../modules/support/support.routes');
 const operationsRoutes = require('../modules/operations/operations.routes');
+const evalRoutes = require('../modules/eval/eval.routes');
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/payments', paymentRoutes);
 router.use('/riders', riderRoutes);
 router.use('/support', supportRoutes);
 router.use('/operations', operationsRoutes);
+router.use('/eval', evalRoutes);
 
 module.exports = router;

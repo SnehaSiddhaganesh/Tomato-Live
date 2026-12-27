@@ -9,12 +9,15 @@ const requestLogger = require('../middleware/requestLogger');
 const createLimiter = require('../middleware/rateLimit');
 const notFound = require('../middleware/notFound');
 const errorHandler = require('../middleware/errorHandler');
+const mountDocs = require('../docs/docs.routes');
 
 const createApp = (config = env, { routes = apiRoutes, logStream, redis = redisManager } = {}) => {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy || false);
   app.locals.webhookSecret = config.webhookSecret;
+  app.locals.evalEnabled = Boolean(config.evalEnabled);
+  mountDocs(app);
 
   // Order matters: log and set headers first, and rate limit before reading any body.
   if (logStream || config.nodeEnv !== 'test') {

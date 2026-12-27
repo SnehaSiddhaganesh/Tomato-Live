@@ -1,0 +1,3 @@
+GitHub: https://github.com/SnehaSiddhaganesh/Tomato-Live
+Live backend and Swagger: pending verified deployment
+Tomato Live implements authentication, orders, payments, dispatch, realtime tracking, AI support, evaluation actors, operational delay classification and deployment documentation.

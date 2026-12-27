@@ -3,6 +3,7 @@ const http = require('http');
 const net = require('net');
 const path = require('path');
 const createShutdown = require('../src/utils/gracefulShutdown');
+const { stopChild } = require('./helpers/process');
 
 const quiet = { log: () => {}, error: () => {} };
 
@@ -78,7 +79,8 @@ describe('server.js process', () => {
     const port = await freePort();
     const child = spawn(process.execPath, ['server.js'], {
       cwd: path.join(__dirname, '..'),
-      env: { ...process.env, PORT: String(port), NODE_ENV: 'development' },
+      env: { ...process.env, PORT: String(port), NODE_ENV: 'test' },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     await new Promise((resolve, reject) => {
       child.stdout.on('data', (data) => String(data).includes('listening') && resolve());
@@ -87,11 +89,7 @@ describe('server.js process', () => {
     return { child, port };
   };
 
-  const stop = (child, signal) =>
-    new Promise((resolve) => {
-      child.on('exit', resolve);
-      child.kill(signal);
-    });
+  const stop = (child, signal) => stopChild(child, signal);
 
   it('answers 400 to bytes that are not HTTP and keeps running', async () => {
     const { child, port } = await start();
@@ -105,11 +103,11 @@ describe('server.js process', () => {
 
     expect(reply).toMatch(/^HTTP\/1\.1 400/);
     expect(child.exitCode).toBeNull();
-    expect(await stop(child, 'SIGTERM')).toBe(0);
+    expect((await stop(child, 'SIGTERM')).code).toBe(0);
   });
 
   it('exits 0 on SIGINT', async () => {
     const { child } = await start();
-    expect(await stop(child, 'SIGINT')).toBe(0);
+    expect((await stop(child, 'SIGINT')).code).toBe(0);
   });
 });

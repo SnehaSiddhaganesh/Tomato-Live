@@ -344,6 +344,11 @@ const updateStatus = async ({ user, orderId, status, reason }) => {
       [orderId, order.status, status, user.id, reason ?? null]
     );
 
+    if (['DELIVERED', 'CANCELLED'].includes(status) && order.rider_id !== null) {
+      const { releaseCapacity } = require('../riders/riders.repository');
+      await releaseCapacity(tx, order.rider_id);
+    }
+
     const [updated] = await tx.query(
       `SELECT o.id, o.customer_id, o.restaurant_id, o.rider_id, o.status,
               o.payment_status, o.currency, o.total_amount,

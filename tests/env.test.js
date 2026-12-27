@@ -62,8 +62,10 @@ describe('missing values', () => {
     expect(() => parseEnv({})).toThrow(new RegExp(REQUIRED.join('[\\s\\S]*')));
   });
 
-  it('requires OPENAI_API_KEY only when evaluation is on', () => {
-    expect(errorFor({ EVAL_ENABLED: 'true' })).toContain('OPENAI_API_KEY: is required');
+  it('allows evaluation mode without an OpenAI provider key', () => {
+    const env = parseEnv({ ...valid, EVAL_ENABLED: 'true' });
+    expect(env.evalEnabled).toBe(true);
+    expect(env.openaiApiKey).toBe('');
   });
 });
 

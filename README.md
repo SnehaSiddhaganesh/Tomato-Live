@@ -124,7 +124,7 @@ and `npm start` commands all need a complete configuration.
 | WEBHOOK_SECRET | required | 16+ characters, different from JWT_SECRET |
 | CORS_ORIGIN | empty (blocks) | `*` or comma-separated http(s) origins |
 | EVAL_ENABLED | false | true or false |
-| OPENAI_API_KEY | required if EVAL_ENABLED=true | |
+| OPENAI_API_KEY | required only for `SUPPORT_AI_PROVIDER=openai` | |
 | BODY_LIMIT, SHUTDOWN_TIMEOUT_MS | 100kb, 10000 | |
 | MYSQL_CONNECTION_LIMIT, MYSQL_QUEUE_LIMIT, MYSQL_CONNECT_TIMEOUT_MS | 10, 100, 5000 | |
 | MYSQL_SSL, MYSQL_SSL_CA, MYSQL_SERVER_PUBLIC_KEY, MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL | off | |
@@ -405,6 +405,21 @@ ETA updates are emitted as `order.eta`. Every response is explicitly marked
 `estimate: true` and `label: "estimated"`. If a required coordinate or fresh rider position is
 missing, affected distance and `etaSeconds` values are `null` instead of invented.
 
+## Evaluation actor generation
+`POST /api/eval/actors` exists only for evaluation mode. Set `EVAL_ENABLED=true` to enable it;
+the endpoint returns `404 NOT_FOUND` with evaluation disabled. It is not authenticated and
+must not be enabled in production systems outside explicit evaluation runs.
+
+The request is:
+```json
+{"riders":10,"restaurants":2,"customers":5,"near":{"lat":19.9975,"lng":73.7898},"rider_capacity":2}
+```
+
+It creates real ACTIVE customer, restaurant and rider accounts, real rider profiles and
+restaurants, and initial Redis GEO/seen state near `near`. Rider capacity is stored in
+`rider_profiles.capacity`. The response contains numeric database IDs and valid Tomato Live
+JWT bearer tokens in the exact `riders`, `restaurants`, and `customers` arrays.
+
 ## Customer support
 `POST /api/support/ask` requires a CUSTOMER JWT. The body is
 `{ "question": "Where is my order?", "orderId": 123 }`; `orderId` is optional and the
@@ -429,6 +444,19 @@ transactional and verifies that the webhook amount equals both the order total a
 amount. A successful, verified event changes `PLACED` to `ACCEPTED` only after payment is marked
 `PAID`; failed or forged events never accept the order.
 
+## Operational delay classification
+`GET /api/operations/orders/:orderId/delay-classification` is available only to active ADMIN
+accounts. It reads the real order row, order status history, rider assignment and rider location
+timestamp/position (Redis with the rider profile's database timestamp as fallback). It does not use
+an external AI provider or generate a guessed operational cause.
+
+The response category is one of `RESTAURANT_PREPARATION_DELAY`, `RIDER_ASSIGNMENT_DELAY`,
+`RIDER_TRAVEL_DELAY`, `PAYMENT_DELAY`, `CUSTOMER_SIDE_DELAY`, or `UNKNOWN`. The response includes
+only supporting database evidence found for the order, plus an explanation and
+`confidence` (`high`, `medium`, or `unknown`). Missing evidence is reported as `UNKNOWN`;
+delivered, cancelled and rejected orders are also reported as `UNKNOWN` because they have no
+active delivery delay.
+
 ## Payments
 Payment records are stored through the `payments` migration. Each payment is associated with
 one order and has a unique provider reference. Supported states are `PENDING`, `SUCCEEDED`,
@@ -438,6 +466,131 @@ The local `MockPaymentProvider` generates provider references and test events. A
 `SUCCEEDED` event sets the order's `payment_status` to `PAID`; applying `FAILED` sets it to
 `FAILED`. Payment events never change the order lifecycle status, so an order is not
 automatically accepted.
+
+## Load simulation
+The simulator uses the real eval, order, payment, rider GPS, offer and status APIs. It requires
+`EVAL_ENABLED=true`, a running MySQL/Redis-backed API server, valid `JWT_SECRET` and
+`WEBHOOK_SECRET`, and the dispatch worker if offer assignment and dispatch should complete:
+
+```powershell
+$env:EVAL_ENABLED = "true"
+$env:WEBHOOK_SECRET = "your-webhook-secret"
+npm start
+npm run dispatch:worker
+npm run simulate
+```
+
+Defaults create 100 riders, 200-300 orders, capacity 2, 10 concurrent API workers and run for
+180 seconds. Rider GPS updates are sent every 5 seconds. CLI examples:
+
+```powershell
+npm run simulate -- --orders 250 --riders 100 --restaurants 2 --customers 5 --concurrency 20 --duration 120000
+npm run simulate -- --orders 20 --riders 10 --restaurants 1 --customers 2 --duration 30000 --gps-interval 5000
+```
+
+Environment alternatives include `SIMULATION_BASE_URL`, `SIMULATION_RIDERS`,
+`SIMULATION_RESTAURANTS`, `SIMULATION_CUSTOMERS`, `SIMULATION_ORDERS`,
+`SIMULATION_CONCURRENCY`, `SIMULATION_DURATION_MS`, `SIMULATION_GPS_INTERVAL_MS`,
+`SIMULATION_LAT`, `SIMULATION_LNG`, and `SIMULATION_RIDER_CAPACITY`.
+
+The JSON result reports dispatch latency and p95, successful/failed assignments, double
+assignments, capacity violations, expired offers, API errors, created orders and completed
+PICKED_UP-to-DELIVERED orders. The script does not infer success: assignments and progress are
+accepted only from successful API responses and real backend state.
+
+## API documentation
+Interactive Swagger UI is available at `GET /docs`. The machine-readable OpenAPI 3.0.3 document
+is available at `GET /docs/openapi.json`.
+
+The specification documents authentication, order creation/tracking/status changes, rider
+GPS locations, offers and acceptance, payments and signed webhooks, support AI, and evaluation
+actors. Protected operations use the `bearerAuth` HTTP JWT scheme. Order creation documents the
+required `Idempotency-Key` header. Webhooks document the required `x-signature` header and
+HMAC-SHA256 signing format.
+
+Socket.IO is also documented in the OpenAPI document's `x-socketio` extension. Clients connect
+with a JWT in `handshake.auth.token` or the Authorization header, subscribe with
+`order.subscribe`, and receive `order.status`, `rider.location`, and `order.eta` events.
+
+## Deployment
+Use `npm ci`, configure secrets through environment variables, and run `npm start`.
+The process applies pending MySQL migrations before listening, starts the BullMQ dispatch
+worker, and closes HTTP, Socket.IO, worker, Redis and MySQL resources on shutdown. A separate
+worker process is optional, not required.
+
+### Container
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+The backend is bound locally on `${PORT:-3000}`. Docker Compose is a local/VM deployment
+template; it is not a managed-cloud deployment. Production platforms must provide their own
+MySQL and Redis endpoints and secrets.
+
+### Managed database
+Set `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`,
+`DATABASE_PASSWORD`, and managed-connection settings:
+- Use `MYSQL_SSL=true` and `MYSQL_SSL_CA` for a CA file when the provider requires TLS.
+- Set `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=false` for normal TLS-managed connections.
+- Pre-create the database and grant the application migration and runtime privileges.
+- `npm start` applies migrations automatically.
+
+### Managed Redis
+Set `REDIS_URL` using `rediss://` for TLS. BullMQ requires Redis persistence and
+`noeviction`; do not use a read-only replica or volatile eviction policy for the queue.
+Set `REDIS_KEY_PREFIX` to a unique deployment prefix.
+
+### Required secrets
+Set `JWT_SECRET` to at least 32 characters and `WEBHOOK_SECRET` to at least 16 characters.
+Generate independent values:
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+Never commit `.env` or secret values. Set `JWT_SECRET` and `WEBHOOK_SECRET` in the platform
+secret manager. Set `EVAL_ENABLED=false` outside intentional evaluation runs.
+
+### Platform health checks
+- Liveness: `GET /api/health`
+- Readiness: `GET /api/health/ready`
+- API docs: `GET /docs`
+- OpenAPI JSON: `GET /docs/openapi.json`
+
+### Environment reference
+See `.env.example` for every supported variable. Sensitive values should come from the
+deployment secret manager. `NODE_ENV=production` enables production startup behavior and
+the migration command refuses destructive production rollback unless `--force` is supplied.
+
+### Production logging
+Application logs are emitted through the redacting logger. HTTP request logging is enabled
+outside test mode. Collect stdout/stderr with the platform log service and alert on 5xx,
+failed migrations, worker failures and Redis/MySQL health degradation.
+
+### Git and live deployment
+This repository's configured GitHub remote is
+`https://github.com/SnehaSiddhaganesh/Tomato-Live.git`.
+No live backend URL is claimed until it is deployed and verified. Challenge submission
+must insert a verified live URL only after an external health request succeeds.
+
+## Submission status
+The repository URL is configured for GitHub at
+`https://github.com/SnehaSiddhaganesh/Tomato-Live.git`.
+Live backend and Swagger URLs are not claimed without a verified deployment. Before
+final submission, replace the pending placeholders only after `/api/health/ready`,
+authentication, webhook, dispatch, realtime and Swagger requests pass externally.
+
+## Known limitations
+- External MySQL and Redis credentials, live hosting and DNS cannot be provisioned or
+  invented from this repository session.
+- Docker Desktop Linux engine and configured MySQL test credentials were unavailable during
+  this audit; database-backed integration and live load targets remain pending.
+- Evaluation actor mode exposes account creation and is unauthenticated by design; keep
+  `EVAL_ENABLED=false` outside intentional evaluation environments.
+- AI support requires an OpenAI-compatible provider key only when
+  `SUPPORT_AI_PROVIDER=openai`; mock provider mode remains local and data-grounded.
+- Redis Cluster and Sentinel are not supported by the current ioredis/BullMQ configuration.
+- Socket.IO event tracking is documented as an extension; no separate WebSocket spec format
+  replaces the REST contract.
 
 ## Testing
 | Command | Runs | Needs |

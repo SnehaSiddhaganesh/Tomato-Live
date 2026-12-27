@@ -69,6 +69,40 @@ describe('operational delay classification', () => {
     expect(result.category).toBe('RESTAURANT_PREPARATION_DELAY');
   });
 
+  it('does not treat accepted status without a rider as an assignment delay', () => {
+    const result = classifyFromEvidence({
+      order: {
+        status: 'ACCEPTED',
+        payment_status: 'PAID',
+        rider_id: null,
+        created_at: new Date('2026-12-26T11:30:00.000Z'),
+        updated_at: new Date('2026-12-26T11:30:00.000Z'),
+        delivery_latitude: 19.12,
+        delivery_longitude: 74.72,
+      },
+      statusHistory: [
+        { to_status: 'ACCEPTED', created_at: new Date('2026-12-26T11:30:00.000Z') },
+      ],
+      riderLocation: null,
+    }, now);
+    expect(result.category).toBe('RESTAURANT_PREPARATION_DELAY');
+  });
+
+  it('classifies failed payment as a payment delay', () => {
+    const result = classifyFromEvidence({
+      order: {
+        status: 'PLACED',
+        payment_status: 'FAILED',
+        rider_id: null,
+        created_at: new Date('2026-12-26T11:50:00.000Z'),
+      },
+      statusHistory: [],
+      riderLocation: null,
+    }, now);
+    expect(result.category).toBe('PAYMENT_DELAY');
+    expect(result.evidence.paymentStatus).toBe('FAILED');
+  });
+
   it('classifies stale picked-up rider location as travel delay', () => {
     const result = classifyFromEvidence({
       order: {
@@ -127,6 +161,40 @@ describe('operational delay classification', () => {
       riderLocation: null,
     }, now);
     expect(result.category).toBe('UNKNOWN');
+  });
+
+  it('returns unknown for cancelled and rejected orders', () => {
+    for (const status of ['CANCELLED', 'REJECTED']) {
+      const result = classifyFromEvidence({
+        order: {
+          status,
+          payment_status: 'PENDING',
+          rider_id: null,
+          delivery_latitude: null,
+          delivery_longitude: null,
+        },
+        statusHistory: [],
+        riderLocation: null,
+      }, now);
+      expect(result.category).toBe('UNKNOWN');
+    }
+  });
+
+  it('returns unknown for picked up status missing rider assignment', () => {
+    const result = classifyFromEvidence({
+      order: {
+        status: 'PICKED_UP',
+        payment_status: 'PAID',
+        rider_id: null,
+      },
+      statusHistory: [],
+      riderLocation: null,
+    }, now);
+    expect(result).toMatchObject({
+      category: 'UNKNOWN',
+      confidence: 'unknown',
+    });
+    expect(result.evidence.riderId).toBeNull();
   });
 
   it('converts milliseconds to whole minutes', () => {

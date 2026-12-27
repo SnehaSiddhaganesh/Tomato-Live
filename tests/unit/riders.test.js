@@ -4,6 +4,7 @@ const {
   isSeenFresh,
   ONLINE_TTL_SECONDS,
 } = require('../../src/modules/riders/location.repository');
+const { releaseCapacity } = require('../../src/modules/riders/riders.repository');
 
 describe('rider profile validation', () => {
   it('accepts a valid rider profile', () => {
@@ -104,5 +105,20 @@ describe('rider profile validation', () => {
   it('calculates nearby distances without float metadata loss', () => {
     expect(haversineKm(19.0948, 74.7496, 19.0948, 74.7496)).toBe(0);
     expect(haversineKm(19.0948, 74.7496, 18.5204, 73.8567)).toBeGreaterThan(100);
+  });
+
+  it('releases rider workload through a bounded SQL decrement', async () => {
+    const calls = [];
+    const tx = {
+      query: async (sql, params) => {
+        calls.push({ sql, params });
+        return [];
+      },
+    };
+    await releaseCapacity(tx, 7);
+    expect(calls).toEqual([{
+      sql: expect.stringContaining('GREATEST(current_workload - 1, 0)'),
+      params: [7],
+    }]);
   });
 });
