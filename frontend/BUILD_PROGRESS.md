@@ -258,4 +258,13 @@ and status endpoints.
   Restaurant, Rider, Admin and unknown routes
 - No frontend test runner or lint configuration exists
 - Existing frontend tests: none
+
+## Restaurant visibility and customer overview
+- Confirmed public restaurant visibility requires a restaurant owner with `ACTIVE` status
+  and a restaurant with `isOpen: true`.
+- Added explicit PENDING-owner visibility guidance to the restaurant profile screen.
+- Added Customer Overview with real profile data, latest identifiable order status,
+  restaurant navigation and preview data from public restaurant listings.
+- No customer order-history endpoint was invented.
+- No fake restaurant or order data is inserted or displayed.
 - Existing frontend lint: none configured

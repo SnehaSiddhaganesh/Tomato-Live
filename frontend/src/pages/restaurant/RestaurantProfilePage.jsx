@@ -152,6 +152,13 @@ export default function RestaurantProfilePage() {
       {error ? <div className="form-error" role="alert">{error}</div> : null}
       {success ? <div className="success-state" role="status">{success}</div> : null}
 
+      {user?.status === 'PENDING' ? (
+        <div className="form-error" role="status">
+          This restaurant account is pending approval. It will not appear in public restaurant
+          listings until an administrator approves the account and the restaurant is opened.
+        </div>
+      ) : null}
+
       {restaurants.length > 1 ? (
         <label className="restaurant-selector">Restaurant
           <select

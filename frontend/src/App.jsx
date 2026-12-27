@@ -20,6 +20,7 @@ import RiderProfilePage from './pages/rider/RiderProfilePage';
 import RiderOffersPage from './pages/rider/RiderOffersPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import PaymentStatusPage from './pages/payments/PaymentStatusPage';
+import CustomerOverviewPage from './pages/customer/CustomerOverviewPage';
 
 export default function App() {
   return (
@@ -39,7 +40,7 @@ export default function App() {
 
         <Route element={<ProtectedRoute roles={['CUSTOMER']} />}>
           <Route element={<DashboardLayout />}>
-            <Route path="/customer" element={<DashboardPlaceholderPage title="Customer overview" description="Your customer workspace." />} />
+            <Route path="/customer" element={<CustomerOverviewPage />} />
             <Route path="/customer/restaurants" element={<RestaurantsPage />} />
             <Route path="/customer/orders/:id" element={<OrderTrackingPage />} />
             <Route path="/customer/profile" element={<CustomerProfilePage />} />

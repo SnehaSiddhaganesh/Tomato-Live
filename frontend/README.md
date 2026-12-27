@@ -88,6 +88,21 @@ The frontend requires the backend to be running for:
 - The frontend uses real API data only; if backend services are unavailable, it shows errors.
 - Socket.IO data is displayed only after a backend event is received.
 - Browser geolocation requires user permission and HTTPS or localhost.
+- Customer Overview shows profile and the latest identifiable order only because there is no
+  customer order-history list endpoint.
+
+## Publishing a demo restaurant
+
+The public restaurant list intentionally shows only restaurants owned by ACTIVE users.
+No demo restaurant is created automatically.
+
+1. Register an account with role `RESTAURANT`.
+2. Approve its initial `PENDING` status:
+   `npm run user:status -- <restaurantUserId> ACTIVE`
+3. Sign in and use `/restaurant/profile` to create or update the restaurant.
+4. Use `/restaurant/menu` to add at least one available menu item.
+5. Use the restaurant profile open/closed control to set `isOpen: true`.
+6. Verify `GET /api/restaurants?page=1&limit=20` returns the restaurant.
 
 ## Testing status
 
