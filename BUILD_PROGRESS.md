@@ -416,6 +416,25 @@ known limitations. No credentials or live deployment information were added to G
   verification could not be executed.
 - Integration suite remains blocked by MySQL `ER_ACCESS_DENIED_ERROR`.
 
+## TiDB collation compatibility
+Removed the unsupported `utf8mb4_0900_as_ci` email collation and replaced it with
+`utf8mb4_bin`. Authentication normalizes email addresses through the existing Zod schema,
+preserving application-level case-insensitive behavior while keeping accent distinctions.
+Added a compatibility migration to alter existing users.email columns to `utf8mb4_bin`,
+and added a unit regression test that scans database SQL for MySQL 8 `utf8mb4_0900_*`
+collations.
+
+## Files (TiDB compatibility)
+- Modified: src/database/migrations/20261223000001_create_users.js,
+  tests/integration/migrations.test.js
+- Created: src/database/migrations/20261225000013_tidb_compatible_user_email_collation.js,
+  tests/unit/databaseCollations.test.js
+
+## Tests (TiDB compatibility)
+- `tests/unit/databaseCollations.test.js`: 1 suite, 3 tests passed.
+- `tests/integration/migrations.test.js`: 1 suite, 24 tests passed.
+- `npm test`: 29 suites, 369 tests passed.
+
 ## Pending
 - Run the real HTTP simulator integration suite with MySQL and Redis test services available.
 - Run the evaluation actor integration suite when MySQL and Redis test services are available.

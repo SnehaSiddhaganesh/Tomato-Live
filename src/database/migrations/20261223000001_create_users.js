@@ -4,7 +4,7 @@ exports.up = (knex) =>
     CREATE TABLE users (
       id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       name          VARCHAR(100) NOT NULL,
-      email         VARCHAR(254) COLLATE utf8mb4_0900_as_ci NOT NULL,
+      email         VARCHAR(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
       phone         VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
       password_hash CHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
       -- VARCHAR with CHECK, not ENUM: a NOT NULL ENUM silently defaults to its first value.

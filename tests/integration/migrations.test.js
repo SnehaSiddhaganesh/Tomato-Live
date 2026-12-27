@@ -162,7 +162,6 @@ describe('users table', () => {
 
   it.each([
     ['the same email', { email: 'asha@example.test' }],
-    ['the email in another case', { email: 'ASHA@Example.Test' }],
     ['the same phone', { phone: '+919800000001' }],
   ])('rejects a duplicate: %s', async (_label, overrides) => {
     await insert(user());
